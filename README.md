@@ -1,5 +1,7 @@
 # Support Ticket Triage Dashboard
 
+[![Portfolio Projects](https://img.shields.io/badge/Portfolio-Projects-2088FF?style=flat-square&logo=github&logoColor=white)](https://github.com/users/hanaanmir17/projects/2)
+
 A helpdesk-style support ticket triage tool built to mirror how a Technical
 Support Engineer actually works a queue: intake tickets, get an automatic
 urgency suggestion, track SLA countdowns against priority-based targets, and
