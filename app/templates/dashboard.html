@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}Queue - Support Ticket Triage Dashboard{% endblock %}
+
+{% macro sla_badge(state) -%}
+  {% if state == 'breached' %}
+    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700 border border-red-200">Breached</span>
+  {% elif state == 'at_risk' %}
+    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700 border border-amber-200">At Risk</span>
+  {% else %}
+    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 border border-emerald-200">On Track</span>
+  {% endif %}
+{%- endmacro %}
+
+{% macro priority_badge(priority) -%}
+  {% set colors = {
+    'Critical': 'bg-red-600 text-white',
+    'High': 'bg-orange-100 text-orange-700 border border-orange-200',
+    'Medium': 'bg-blue-100 text-blue-700 border border-blue-200',
+    'Low': 'bg-slate-100 text-slate-600 border border-slate-200'
+  } %}
+  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold {{ colors.get(priority, 'bg-slate-100 text-slate-600') }}">{{ priority }}</span>
+{%- endmacro %}
+
+{% block content %}
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+  <a href="{{ url_for('main.dashboard', sla_state='breached') }}" class="rounded-lg border border-red-200 bg-red-50 p-4 hover:shadow transition">
+    <div class="text-3xl font-bold text-red-700">{{ counts.breached }}</div>
+    <div class="text-sm text-red-700 font-medium">Breached SLA</div>
+  </a>
+  <a href="{{ url_for('main.dashboard', sla_state='at_risk') }}" class="rounded-lg border border-amber-200 bg-amber-50 p-4 hover:shadow transition">
+    <div class="text-3xl font-bold text-amber-700">{{ counts.at_risk }}</div>
+    <div class="text-sm text-amber-700 font-medium">At Risk</div>
+  </a>
+  <a href="{{ url_for('main.dashboard', sla_state='on_track') }}" class="rounded-lg border border-emerald-200 bg-emerald-50 p-4 hover:shadow transition">
+    <div class="text-3xl font-bold text-emerald-700">{{ counts.on_track }}</div>
+    <div class="text-sm text-emerald-700 font-medium">On Track</div>
+  </a>
+</div>
+
+<p class="text-sm text-slate-500 mb-4">
+  {{ counts.breached }} breached, {{ counts.at_risk }} at-risk, {{ counts.on_track }} on-track &middot; {{ total_open }} tickets in the open queue.
+</p>
+
+<form method="get" class="bg-white border border-slate-200 rounded-lg p-4 mb-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+  <div class="lg:col-span-2">
+    <label class="block text-xs font-medium text-slate-500 mb-1">Search</label>
+    <input type="text" name="q" value="{{ filters.q }}" placeholder="Subject or description..."
+           class="w-full rounded-md border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500" />
+  </div>
+  <div>
+    <label class="block text-xs font-medium text-slate-500 mb-1">Status</label>
+    <select name="status" class="w-full rounded-md border-slate-300 text-sm">
+      <option value="" {% if not filters.status %}selected{% endif %}>Open (default)</option>
+      <option value="All" {% if filters.status == 'All' %}selected{% endif %}>All</option>
+      {% for s in statuses %}
+        <option value="{{ s }}" {% if filters.status == s %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
+    <label class="block text-xs font-medium text-slate-500 mb-1">Priority</label>
+    <select name="priority" class="w-full rounded-md border-slate-300 text-sm">
+      <option value="">All</option>
+      {% for p in priorities %}
+        <option value="{{ p }}" {% if filters.priority == p %}selected{% endif %}>{{ p }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
+    <label class="block text-xs font-medium text-slate-500 mb-1">Category</label>
+    <select name="category" class="w-full rounded-md border-slate-300 text-sm">
+      <option value="">All</option>
+      {% for c in categories %}
+        <option value="{{ c }}" {% if filters.category == c %}selected{% endif %}>{{ c }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
+    <label class="block text-xs font-medium text-slate-500 mb-1">SLA State</label>
+    <select name="sla_state" class="w-full rounded-md border-slate-300 text-sm">
+      <option value="">All</option>
+      <option value="breached" {% if filters.sla_state == 'breached' %}selected{% endif %}>Breached</option>
+      <option value="at_risk" {% if filters.sla_state == 'at_risk' %}selected{% endif %}>At Risk</option>
+      <option value="on_track" {% if filters.sla_state == 'on_track' %}selected{% endif %}>On Track</option>
+    </select>
+  </div>
+  <div class="lg:col-span-6 flex gap-2">
+    <button type="submit" class="bg-slate-900 text-white text-sm font-medium px-4 py-2 rounded-md hover:bg-slate-700">Apply Filters</button>
+    <a href="{{ url_for('main.dashboard') }}" class="text-sm font-medium px-4 py-2 rounded-md border border-slate-300 hover:bg-slate-50">Reset</a>
+  </div>
+</form>
+
+<div class="bg-white border border-slate-200 rounded-lg overflow-hidden">
+  <div class="overflow-x-auto">
+  <table class="min-w-full text-sm">
+    <thead class="bg-slate-100 text-slate-500 uppercase text-xs">
+      <tr>
+        <th class="px-4 py-3 text-left">ID</th>
+        <th class="px-4 py-3 text-left">Subject</th>
+        <th class="px-4 py-3 text-left">Requester</th>
+        <th class="px-4 py-3 text-left">Category</th>
+        <th class="px-4 py-3 text-left">Status</th>
+        <th class="px-4 py-3 text-left">Priority</th>
+        <th class="px-4 py-3 text-left">SLA</th>
+        <th class="px-4 py-3 text-left">Countdown</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100">
+      {% for item in tickets %}
+      {% set t = item.ticket %}
+      <tr class="hover:bg-slate-50">
+        <td class="px-4 py-3 text-slate-400">#{{ t.id }}</td>
+        <td class="px-4 py-3">
+          <a href="{{ url_for('main.ticket_detail', ticket_id=t.id) }}" class="font-medium text-slate-900 hover:text-emerald-600">{{ t.subject }}</a>
+        </td>
+        <td class="px-4 py-3 text-slate-500">{{ t.requester_name }}</td>
+        <td class="px-4 py-3 text-slate-500">{{ t.category }}</td>
+        <td class="px-4 py-3 text-slate-500">{{ t.status }}</td>
+        <td class="px-4 py-3">{{ priority_badge(t.priority) }}</td>
+        <td class="px-4 py-3">{{ sla_badge(item.sla_state) }}</td>
+        <td class="px-4 py-3">
+          {% if t.status in ('Resolved', 'Closed') %}
+            <span class="text-slate-400">closed</span>
+          {% else %}
+            <span data-deadline="{{ item.sla_deadline.isoformat() }}Z" class="text-slate-600"></span>
+          {% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="8" class="px-4 py-8 text-center text-slate-400">No tickets match these filters.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endblock %}

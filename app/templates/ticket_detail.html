@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Ticket #{{ ticket.id }} - Support Ticket Triage Dashboard{% endblock %}
+
+{% macro sla_badge(state) -%}
+  {% if state == 'breached' %}
+    <span class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700 border border-red-200">Breached</span>
+  {% elif state == 'at_risk' %}
+    <span class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-700 border border-amber-200">At Risk</span>
+  {% else %}
+    <span class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 border border-emerald-200">On Track</span>
+  {% endif %}
+{%- endmacro %}
+
+{% block content %}
+<a href="{{ url_for('main.dashboard') }}" class="text-sm text-slate-500 hover:text-slate-700">&larr; Back to queue</a>
+
+<div class="mt-3 grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <div class="lg:col-span-2 space-y-6">
+    <div class="bg-white border border-slate-200 rounded-lg p-6">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <h1 class="text-xl font-semibold text-slate-900">#{{ ticket.id }} &middot; {{ ticket.subject }}</h1>
+          <p class="text-sm text-slate-500 mt-1">
+            {{ ticket.requester_name }} &lt;{{ ticket.requester_email }}&gt; &middot; {{ ticket.category }}
+          </p>
+        </div>
+        {% if ticket.status not in ('Resolved', 'Closed') %}
+          {{ sla_badge(sla_state) }}
+        {% endif %}
+      </div>
+      <p class="mt-4 text-sm text-slate-700 whitespace-pre-line">{{ ticket.description }}</p>
+
+      {% if ticket.suggested_priority %}
+        <p class="mt-4 text-xs text-slate-400">
+          Auto-suggested priority at creation: <span class="font-medium text-slate-500">{{ ticket.suggested_priority }}</span>
+          (score {{ ticket.suggested_score }}){% if ticket.suggested_priority != ticket.priority %} &mdash; overridden to {{ ticket.priority }}{% endif %}.
+        </p>
+      {% endif %}
+
+      {% if ticket.status not in ('Resolved', 'Closed') %}
+        <div class="mt-4 border-t border-slate-100 pt-4 text-sm">
+          <span class="text-slate-500">SLA deadline:</span>
+          <span class="font-medium">{{ ticket.priority }}</span> target &middot;
+          <span data-deadline="{{ sla_deadline.isoformat() }}Z" class="font-medium"></span>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="bg-white border border-slate-200 rounded-lg p-6">
+      <h2 class="text-sm font-semibold text-slate-900 mb-4">Activity Timeline</h2>
+      <ul class="space-y-4">
+        {% for entry in timeline %}
+        <li class="flex gap-3">
+          <div class="mt-1 w-2 h-2 rounded-full flex-shrink-0
+            {% if entry.entry_type == 'comment' %}bg-blue-400
+            {% elif entry.entry_type == 'status_change' %}bg-amber-400
+            {% elif entry.entry_type == 'priority_change' %}bg-purple-400
+            {% else %}bg-emerald-400{% endif %}">
+          </div>
+          <div>
+            <p class="text-sm text-slate-700">{{ entry.content }}</p>
+            <p class="text-xs text-slate-400">{{ entry.author }} &middot; {{ entry.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</p>
+          </div>
+        </li>
+        {% else %}
+        <li class="text-sm text-slate-400">No activity yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <div class="bg-white border border-slate-200 rounded-lg p-6">
+      <h2 class="text-sm font-semibold text-slate-900 mb-3">Add Comment / Note</h2>
+      <form method="post" action="{{ url_for('main.add_comment', ticket_id=ticket.id) }}" class="space-y-3">
+        <div class="grid grid-cols-3 gap-3">
+          <input type="text" name="author" placeholder="Your name (optional)" class="col-span-1 rounded-md border-slate-300 text-sm" />
+          <textarea name="content" rows="3" required placeholder="Add an internal note or customer update..."
+                    class="col-span-2 rounded-md border-slate-300 text-sm"></textarea>
+        </div>
+        <button type="submit" class="bg-slate-900 text-white text-sm font-medium px-4 py-2 rounded-md hover:bg-slate-700">
+          Add Comment
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="space-y-6">
+    <div class="bg-white border border-slate-200 rounded-lg p-6">
+      <h2 class="text-sm font-semibold text-slate-900 mb-3">Update Status</h2>
+      <form method="post" action="{{ url_for('main.update_status', ticket_id=ticket.id) }}" class="space-y-3">
+        <select name="status" class="w-full rounded-md border-slate-300 text-sm">
+          {% for s in statuses %}
+            <option value="{{ s }}" {% if ticket.status == s %}selected{% endif %}>{{ s }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="w-full bg-slate-900 text-white text-sm font-medium px-4 py-2 rounded-md hover:bg-slate-700">
+          Update Status
+        </button>
+      </form>
+    </div>
+
+    <div class="bg-white border border-slate-200 rounded-lg p-6">
+      <h2 class="text-sm font-semibold text-slate-900 mb-3">Override Priority</h2>
+      <form method="post" action="{{ url_for('main.update_priority', ticket_id=ticket.id) }}" class="space-y-3">
+        <select name="priority" class="w-full rounded-md border-slate-300 text-sm">
+          {% for p in priorities %}
+            <option value="{{ p }}" {% if ticket.priority == p %}selected{% endif %}>{{ p }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="w-full bg-slate-900 text-white text-sm font-medium px-4 py-2 rounded-md hover:bg-slate-700">
+          Update Priority
+        </button>
+      </form>
+    </div>
+
+    <div class="bg-white border border-slate-200 rounded-lg p-6 text-sm text-slate-500 space-y-1">
+      <p><span class="font-medium text-slate-700">Created:</span> {{ ticket.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</p>
+      <p><span class="font-medium text-slate-700">Last updated:</span> {{ ticket.updated_at.strftime('%Y-%m-%d %H:%M UTC') }}</p>
+      {% if ticket.resolved_at %}
+        <p><span class="font-medium text-slate-700">Resolved:</span> {{ ticket.resolved_at.strftime('%Y-%m-%d %H:%M UTC') }}</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

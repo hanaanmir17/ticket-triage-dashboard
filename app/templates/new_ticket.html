@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}New Ticket - Support Ticket Triage Dashboard{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto bg-white border border-slate-200 rounded-lg p-6">
+  <h1 class="text-xl font-semibold text-slate-900 mb-1">New Support Ticket</h1>
+  <p class="text-sm text-slate-500 mb-6">
+    Priority is auto-suggested from the subject/description text. You can override it before submitting.
+  </p>
+
+  <form method="post" class="space-y-4">
+    <div>
+      <label class="block text-sm font-medium text-slate-700 mb-1">Subject</label>
+      <input type="text" name="subject" required value="{{ form.get('subject', '') }}"
+             class="w-full rounded-md border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500" />
+    </div>
+
+    <div>
+      <label class="block text-sm font-medium text-slate-700 mb-1">Description</label>
+      <textarea name="description" rows="5" required
+                class="w-full rounded-md border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500">{{ form.get('description', '') }}</textarea>
+      <p id="suggestion" class="text-xs text-slate-400 mt-1">Suggested priority will appear here as you type.</p>
+    </div>
+
+    <div class="grid grid-cols-2 gap-4">
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1">Requester Name</label>
+        <input type="text" name="requester_name" required value="{{ form.get('requester_name', '') }}"
+               class="w-full rounded-md border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500" />
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1">Requester Email</label>
+        <input type="email" name="requester_email" required value="{{ form.get('requester_email', '') }}"
+               class="w-full rounded-md border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500" />
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-4">
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1">Category</label>
+        <select name="category" class="w-full rounded-md border-slate-300 text-sm">
+          {% for c in categories %}
+            <option value="{{ c }}" {% if form.get('category') == c %}selected{% endif %}>{{ c }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1">Priority (override auto-suggestion)</label>
+        <select name="priority" class="w-full rounded-md border-slate-300 text-sm">
+          <option value="">Use auto-suggested priority</option>
+          {% for p in priorities %}
+            <option value="{{ p }}" {% if form.get('priority') == p %}selected{% endif %}>{{ p }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="flex gap-2 pt-2">
+      <button type="submit" class="bg-emerald-500 hover:bg-emerald-400 text-slate-900 font-semibold px-4 py-2 rounded-md text-sm">
+        Create Ticket
+      </button>
+      <a href="{{ url_for('main.dashboard') }}" class="text-sm font-medium px-4 py-2 rounded-md border border-slate-300 hover:bg-slate-50">
+        Cancel
+      </a>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const subjectEl = document.querySelector('[name="subject"]');
+  const descriptionEl = document.querySelector('[name="description"]');
+  const suggestionEl = document.getElementById('suggestion');
+  let timer = null;
+
+  function preview() {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      const subject = subjectEl.value;
+      const description = descriptionEl.value;
+      if (!subject && !description) {
+        suggestionEl.textContent = 'Suggested priority will appear here as you type.';
+        return;
+      }
+      try {
+        const res = await fetch("{{ url_for('main.api_priority_preview') }}", {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subject, description }),
+        });
+        const data = await res.json();
+        suggestionEl.textContent = `Suggested priority: ${data.priority} (score ${data.score})`;
+      } catch (e) {
+        suggestionEl.textContent = 'Suggested priority will appear here as you type.';
+      }
+    }, 300);
+  }
+
+  subjectEl.addEventListener('input', preview);
+  descriptionEl.addEventListener('input', preview);
+</script>
+{% endblock %}
