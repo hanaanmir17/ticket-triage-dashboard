@@ -119,3 +119,13 @@ def test_no_keyword_hits_defaults_to_low():
     result = score_priority("Please update the meeting notes from yesterday's sync.")
     assert result.priority == "Low"
     assert result.score == 0
+
+
+def test_keywords_inside_longer_words_do_not_count():
+    text = "The download dropdown shows the minority breakdown and a debug label"
+    assert score_priority(text).matches == []
+
+
+def test_word_endings_still_count():
+    matched = {phrase for phrase, _ in score_priority("Outages, errors and it crashed twice").matches}
+    assert matched == {"outage", "error", "crash"}
