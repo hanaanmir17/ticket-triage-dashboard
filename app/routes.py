@@ -38,9 +38,9 @@ def _effective_now(ticket: Ticket) -> datetime:
     return datetime.utcnow()
 
 
-def _enrich(ticket: Ticket, now=None):
+def _enrich(ticket: Ticket):
     """Bundle a ticket with its computed SLA state/deadline/remaining time."""
-    effective_now = now or _effective_now(ticket)
+    effective_now = _effective_now(ticket)
     return {
         "ticket": ticket,
         "sla_state": get_sla_state(ticket.priority, ticket.created_at, effective_now),
@@ -97,8 +97,7 @@ def dashboard():
     )
     tickets = query.order_by(Ticket.created_at.desc()).all()
 
-    now = datetime.utcnow()
-    enriched = [_enrich(t, now) for t in tickets]
+    enriched = [_enrich(t) for t in tickets]
 
     if sla_filter:
         enriched = [e for e in enriched if e["sla_state"] == sla_filter]

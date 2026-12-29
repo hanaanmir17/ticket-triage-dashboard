@@ -145,3 +145,14 @@ def test_dashboard_combines_multiple_filters(client, app):
     assert b"Matches both filters" in resp.data
     assert b"Wrong category" not in resp.data
     assert b"Wrong priority" not in resp.data
+
+
+def test_resolved_ticket_keeps_its_sla_result_on_the_dashboard(client, app):
+    created = datetime.utcnow() - timedelta(days=2)
+    with app.app_context():
+        ticket = make_ticket(subject="Fixed in time", status="Resolved", priority="High", created_at=created)
+        ticket.resolved_at = created + timedelta(hours=1)
+        db.session.commit()
+
+    assert b"Fixed in time" in client.get("/?status=Resolved&sla_state=on_track").data
+    assert b"Fixed in time" not in client.get("/?status=Resolved&sla_state=breached").data

@@ -131,6 +131,13 @@ def _all_keywords():
 
 _ALL_KEYWORDS = _all_keywords()
 
+# Match whole words plus common endings, so "crash" still finds "crashed" but
+# "down" does not find "download".
+_PATTERNS = {
+    phrase: re.compile(rf"\b{re.escape(phrase)}(?:s|es|ed|ing|er|ly)?\b")
+    for phrase in _ALL_KEYWORDS
+}
+
 
 def score_priority(text: str) -> PriorityResult:
     """Score free text and suggest a priority.
@@ -150,7 +157,7 @@ def score_priority(text: str) -> PriorityResult:
     matches: List[Tuple[str, int]] = []
 
     for phrase, weight in _ALL_KEYWORDS.items():
-        if re.search(re.escape(phrase), normalized):
+        if _PATTERNS[phrase].search(normalized):
             score += weight
             matches.append((phrase, weight))
 
